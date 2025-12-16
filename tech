@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Tech Company Tycoon</title>
+<style>
+body { font-family: Arial, sans-serif; background:#0f172a; color:#e5e7eb; margin:0; padding:0; }
+.game { background:#020617; padding:20px; border-radius:12px; width:650px; box-shadow:0 0 20px rgba(0,0,0,0.6); max-height:95vh; overflow-y:auto; margin:40px auto; }
+h1 { text-align:center; margin-top:0; }
+.tabs { display:flex; gap:5px; margin-bottom:10px; }
+.tab { flex:1; padding:8px; text-align:center; background:#1e293b; border-radius:6px; cursor:pointer; user-select:none; }
+.tab.active { background:#3b82f6; }
+.tab-content { display:none; }
+.tab-content.active { display:block; }
+.stats { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+.stat { border:1px solid #334155; border-radius:8px; padding:8px; font-size:14px; margin-bottom:8px; }
+button { width:100%; padding:10px; margin:5px 0; border-radius:8px; border:none; background:#3b82f6; color:white; font-size:14px; cursor:pointer; }
+button.secondary { background:#6366f1; }
+button.danger { background:#ef4444; }
+.row { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.log { border:1px solid #334155; border-radius:8px; padding:8px; height:120px; overflow-y:auto; font-size:12px; margin-top:10px; }
+input, select { padding:5px; margin:5px 0; border-radius:5px; border:1px solid #334155; background:#1e293b; color:white; }
+</style>
+</head>
+<body>
+<div class="game">
+<h1>Tech Company Tycoon</h1>
+<div id="tabs" class="tabs"></div>
+<div id="tabContents"></div>
+<div id="log" class="log"></div>
+</div>
+
+<script>
+const state = {
+  money: 1000,
+  devicesSold: 0,
+  hq: '',
+  offices: 0,
+  companyName: 'Startup',
+  selectedDevice: 'Phone',
+  deviceFeaturesSelected: {}
+};
+
+const deviceFeatures = {
+  Phone: ['Battery','Performance','Design','AI','Waterproof','Stylus','Fingerprint Sensor','Fast Charging'],
+  Laptop: ['Battery','Performance','Design','AI','Backlit Keyboard','Touchscreen'],
+  Headphones: ['Performance','Design','AI','Noise Cancellation','Foldable'],
+  Console: ['Performance','Design','AI','VR Ready','Extra Controller'],
+  Smartwatch: ['Battery','Design','AI','Waterproof','Heart Rate Monitor','GPS'],
+  Tablet: ['Battery','Performance','Design','AI','Stylus','Keyboard Attachment']
+};
+
+const tabs = ['Stats','Design','Headquarters','Competitors'];
+
+function initTabs(){
+  const tabsDiv = document.getElementById('tabs');
+  tabsDiv.innerHTML = '';
+  tabs.forEach(tab => {
+    const t = document.createElement('div');
+    t.className = 'tab';
+    t.textContent = tab;
+    t.dataset.tab = tab;
+    t.addEventListener('click', () => showTab(tab));
+    tabsDiv.appendChild(t);
+  });
+}
+
+function showTab(tabName){
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-content').forEach(c => c.remove());
+  document.querySelector(`.tab[data-tab='${tabName}']`).classList.add('active');
+  renderTabContent(tabName);
+}
+
+function renderTabContent(tabName){
+  const container = document.getElementById('tabContents');
+  const div = document.createElement('div');
+  div.className = 'tab-content active';
+
+  if(tabName === 'Stats'){
+    div.innerHTML = `
+      <div class='stats'>
+        <div class='stat'>💰 Money: $<span id='money'>${state.money.toFixed(2)}</span></div>
+        <div class='stat'>📦 Devices Sold: <span id='devices'>${state.devicesSold}</span></div>
+        <div class='stat'>🏢 HQ: <span id='hq'>${state.hq || 'None'}</span></div>
+        <div class='stat'>🌆 Offices: <span id='offices'>${state.offices}</span></div>
+      </div>`;
+  }
+
+  if(tabName === 'Design'){
+    div.innerHTML = `
+      <div class='stat'>Device Type:<select id='deviceType'></select></div>
+      <div class='stat' id='featureOptions'><strong>Select Features:</strong><br></div>
+      <div class='row'>
+        <button class='secondary' id='designBtn'>Design Device</button>
+        <button class='secondary' id='manufactureBtn'>Manufacture & Sell x30</button>
+      </div>`;
+
+    const select = div.querySelector('#deviceType');
+    Object.keys(deviceFeatures).forEach(d => {
+      const opt = document.createElement('option');
+      opt.textContent = d;
+      select.appendChild(opt);
+    });
+
+    select.value = state.selectedDevice;
+    select.addEventListener('change', () => {
+      state.selectedDevice = select.value;
+      updateDesignPreview();
+    });
+
+    updateDesignPreview();
+
+    div.querySelector('#designBtn').addEventListener('click', () => {
+      const selected = Array.from(div.querySelectorAll('.featureCheckbox'))
+        .filter(cb => cb.checked)
+        .map(cb => cb.dataset.feature);
+      state.deviceFeaturesSelected[state.selectedDevice] = selected;
+      logMessage(`🖌️ Designed ${state.selectedDevice} with: ${selected.join(', ') || 'Basic Specs'}`);
+    });
+
+    div.querySelector('#manufactureBtn').addEventListener('click', () => {
+      const features = state.deviceFeaturesSelected[state.selectedDevice] || [];
+      const basePrices = {Phone:699,Laptop:1199,Headphones:249,Console:499,Smartwatch:399,Tablet:599};
+      const featureCosts = {Battery:40,Performance:120,Design:60,AI:150,Waterproof:50,Stylus:30,'Fingerprint Sensor':35,'Fast Charging':45,'Backlit Keyboard':70,Touchscreen:80,'Noise Cancellation':90,Foldable:60,'VR Ready':100,'Extra Controller':60,'Heart Rate Monitor':40,GPS:50,'Keyboard Attachment':75};
+      const basePrice = basePrices[state.selectedDevice] || 500;
+      const featurePrice = features.reduce((sum,f)=>sum+(featureCosts[f]||25),0);
+      const revenue = basePrice + featurePrice;
+      const quantity = 30;
+      state.money = (Number(state.money)||0) + (revenue * quantity);
+      state.devicesSold += quantity;
+      updateUI();
+      logMessage(`📦 Sold ${quantity} ${state.selectedDevice}(s) for $${revenue * quantity}`);
+    });
+  }
+
+  if(tabName === 'Headquarters'){
+    div.innerHTML = `
+      <div class='stat'>Company Name: <input id='companyName' value='${state.companyName}'></div>
+      <div class='stat'>HQ City:
+        <select id='hqCity'>
+          <option>New York</option><option>San Francisco</option><option>Los Angeles</option>
+          <option>San Diego</option><option>San Jose</option><option>Sacramento</option>
+          <option>Oakland</option><option>Chicago</option><option>Seattle</option>
+          <option>Boston</option><option>Miami</option><option>Dallas</option>
+          <option>Denver</option><option>Atlanta</option><option>St. Louis</option>
+        </select>
+      </div>`;
+
+    div.querySelector('#companyName').addEventListener('input', e=>state.companyName=e.target.value);
+    div.querySelector('#hqCity').addEventListener('change', e=>{
+      state.hq=e.target.value;
+      updateUI();
+      logMessage(`🏢 HQ set to ${state.hq}`);
+    });
+  }
+
+  if(tabName === 'Competitors'){
+    div.innerHTML=`<button class='danger'>Undercut Competitor</button>`;
+  }
+
+  container.appendChild(div);
+}
+
+function updateUI(){
+  const moneyEl=document.getElementById('money');
+  const devicesEl=document.getElementById('devices');
+  const hqEl=document.getElementById('hq');
+  const officesEl=document.getElementById('offices');
+  if(moneyEl) moneyEl.textContent=state.money.toFixed(2);
+  if(devicesEl) devicesEl.textContent=state.devicesSold;
+  if(hqEl) hqEl.textContent=state.hq||'None';
+  if(officesEl) officesEl.textContent=state.offices;
+}
+
+function updateDesignPreview(){
+  const featureDiv=document.getElementById('featureOptions');
+  if(!featureDiv) return;
+  featureDiv.innerHTML='<strong>Select Features:</strong><br>';
+  deviceFeatures[state.selectedDevice].forEach(f=>{
+    const cb=document.createElement('input');
+    cb.type='checkbox';
+    cb.className='featureCheckbox';
+    cb.dataset.feature=f;
+    if(state.deviceFeaturesSelected[state.selectedDevice] && state.deviceFeaturesSelected[state.selectedDevice].includes(f)) cb.checked=true;
+    featureDiv.appendChild(cb);
+    featureDiv.appendChild(document.createTextNode(' '+f));
+    featureDiv.appendChild(document.createElement('br'));
+  });
+}
+
+function logMessage(msg){
+  const log=document.getElementById('log');
+  if(!log) return;
+  const div=document.createElement('div');
+  div.textContent=msg;
+  log.appendChild(div);
+  log.scrollTop=log.scrollHeight;
+}
+
+initTabs();
+showTab('Stats');
+updateUI();
+logMessage('🏢 Startup founded');
+</script>
+</body>
+</html>
